@@ -3,206 +3,217 @@ const pTag = document.querySelector(".ptag");
 const formTag = document.querySelector("form");
 const inputTag = document.querySelector("#a");
 const btnTag = document.querySelector(".btntag");
-const expInputTag = document.querySelector(".expinput");
 const labelTag = document.querySelector(".text-alert");
 const subBtnTag = document.querySelector(".sub-btn");
+const resultDiv = document.querySelector(".resultDiv");
+const xnotDiv = document.querySelector(".xnotdiv");
+const resultTag = document.querySelector(".result");
 
+const MAX_DEGREE = 5;
+const MAX_EXPONENT = 20;
+const MAX_ITERATIONS = 100;
+const TOLERANCE = 1e-10;
 
-let count;
-let iteration = 0;
-let iptwoIteration = 5;
+let degree = null;
 
-const inputs =
-{
-    isinput: true,
-    eleName: "input",
-    attrName: ["type"],
-    attrValue: ["text"],
-    parent: document.querySelector(".resultDiv"),
-}
-
-const labels = [
-
-    {
-        labelName: "Enter a and its component"
-    },
-    {
-        labelName: "Enter b and its component"
-    },
-    {
-        labelName: "Enter C and its component",
-    },
-    {
-        labelName: "Enter D and its component",
-    },
-    {
-        labelName: "Enter E and its component"
+const formatNumber = (value) => {
+    if (Object.is(value, -0)) {
+        return "0";
     }
-]
+    return String(Number(value.toPrecision(10)));
+};
 
-let xnotLabel = {
-    labelName: "Enter xnot's component"
-}
-const createInputElement = ({
-    isinput,
-    eleName,
-    attrName,
-    attrValue,
-    parent
-}) => {
+const removeOldInputs = () => {
+    resultDiv.querySelectorAll(".term-row").forEach((row) => row.remove());
+    xnotDiv.querySelectorAll(".xnot-field").forEach((element) => element.remove());
+};
 
-    if (isinput) {
+const buildInputs = () => {
+    const rawDegree = inputTag.value.trim();
+    const parsedDegree = Number(rawDegree);
 
-        for (let i = 0; i < attrName.length; i++) {
+    if (
+        rawDegree.length === 0 ||
+        !Number.isInteger(parsedDegree) ||
+        parsedDegree < 1 ||
+        parsedDegree > MAX_DEGREE
+    ) {
+        alert(`Please enter a whole number from 1 to ${MAX_DEGREE}.`);
+        return;
+    }
 
-            let CreatedElement = document.createElement("div");
-            CreatedElement.classList.add("mb-3");
-            CreatedElement.style.display = "flex";
-            let inputEle = document.createElement(eleName);
-            inputEle.classList.add("form-control", "inputTag");
-            inputEle.setAttribute("id", iteration)
-            labelEle = document.createElement("label");
-            let SecInputEle = document.createElement("input");
-            SecInputEle.setAttribute("type", "text");
-            SecInputEle.setAttribute("id", iptwoIteration)
-            SecInputEle.classList.add("form-control", "mx-3",)
-            inputEle.setAttribute(attrName[i], attrValue[i]);;
-            CreatedElement.append(inputEle, SecInputEle);
-            parent.append(labelEle, CreatedElement);
-            iteration++;
-            iptwoIteration++;
+    degree = parsedDegree;
+    removeOldInputs();
 
+    for (let i = 0; i <= degree; i++) {
+        const row = document.createElement("div");
+        row.classList.add("mb-3", "term-row");
+
+        const label = document.createElement("label");
+        label.setAttribute("for", `coeff-${i}`);
+        label.textContent = `Term ${i + 1}: coefficient and exponent`;
+
+        const wrapper = document.createElement("div");
+
+        const coeffInput = document.createElement("input");
+        coeffInput.setAttribute("type", "text");
+        coeffInput.setAttribute("id", `coeff-${i}`);
+        coeffInput.setAttribute("placeholder", "coefficient");
+        coeffInput.setAttribute("autocomplete", "off");
+        coeffInput.classList.add("form-control", "coefficient");
+
+        const expInput = document.createElement("input");
+        expInput.setAttribute("type", "text");
+        expInput.setAttribute("id", `exp-${i}`);
+        expInput.setAttribute("placeholder", "exponent");
+        expInput.setAttribute("autocomplete", "off");
+        expInput.classList.add("form-control", "mx-3", "exponent");
+
+        wrapper.append(coeffInput, expInput);
+        row.append(label, wrapper);
+        resultDiv.append(row);
+    }
+
+    const xnotLabel = document.createElement("label");
+    xnotLabel.setAttribute("for", "xnotTag");
+    xnotLabel.textContent = "Start value x0";
+    xnotLabel.classList.add("xnot-field");
+
+    const xnotInput = document.createElement("input");
+    xnotInput.setAttribute("type", "text");
+    xnotInput.setAttribute("id", "xnotTag");
+    xnotInput.setAttribute("placeholder", "e.g. 1");
+    xnotInput.setAttribute("autocomplete", "off");
+    xnotInput.classList.add("form-control", "xnot-field");
+
+    xnotDiv.prepend(xnotInput);
+    xnotDiv.prepend(xnotLabel);
+
+    labelTag.remove();
+    inputTag.remove();
+    btnTag.remove();
+    subBtnTag.style.display = "block";
+};
+
+const solve = () => {
+    resultTag.innerHTML = "";
+
+    const rows = Array.from(document.querySelectorAll(".term-row"));
+    const terms = [];
+
+    for (const row of rows) {
+        const coeffRaw = row.querySelector(".coefficient").value.trim();
+        const expRaw = row.querySelector(".exponent").value.trim();
+        const coeff = Number(coeffRaw);
+        const exp = Number(expRaw);
+
+        if (
+            coeffRaw.length === 0 ||
+            expRaw.length === 0 ||
+            !Number.isFinite(coeff) ||
+            !Number.isFinite(exp)
+        ) {
+            alert("Please enter a number for every coefficient and exponent.");
+            return;
         }
 
+        if (!Number.isInteger(exp) || exp < 0 || exp > MAX_EXPONENT) {
+            alert(`Each exponent must be a whole number from 0 to ${MAX_EXPONENT}.`);
+            return;
+        }
+
+        terms.push({ coeff, exp });
     }
-}
 
+    const xnotInput = document.getElementById("xnotTag");
+    if (!xnotInput) {
+        alert("Please enter the highest exponent and press OK first.");
+        return;
+    }
 
-inputTag.addEventListener("keyup", (e) => {
-    inputVal = e.target.value;
-    finalVal = parseInt(inputVal);
+    const xnotRaw = xnotInput.value.trim();
+    const x0 = Number(xnotRaw);
 
-    if (finalVal > 5 || finalVal <= 0) {
-        inputTag.value = ""
-        alert("you can't allowed");
-    } else {
-        btnTag.addEventListener("click", () => {
-            for (let i = 0; i < finalVal + 1; i++) {
-                if (i == 0) {
+    if (xnotRaw.length === 0 || !Number.isFinite(x0)) {
+        alert("Please enter a number for the start value x0.");
+        return;
+    }
 
-                    let xnotEle = document.createElement("input");
-                    xnotEle.setAttribute("input", "text");
-                    xnotEle.setAttribute("id", "xnotTag");
-                    xnotEle.classList.add("form-control", "ms-5");
-                    document.querySelector(".xnotdiv").append(xnotEle)
+    if (terms.every((term) => term.coeff === 0)) {
+        alert("All coefficients are zero. Enter at least one non-zero coefficient.");
+        return;
+    }
 
-                }
-                createInputElement(inputs);
+    const evaluate = (x) => {
+        let value = 0;
+        let derivative = 0;
 
-                for (let j = 0; j <= i; j++) {
-                    const element = labels[j];
-                    labelEle.textContent = element.labelName;
-
-                }
-
+        for (const { coeff, exp } of terms) {
+            value += coeff * Math.pow(x, exp);
+            if (exp !== 0) {
+                derivative += coeff * exp * Math.pow(x, exp - 1);
             }
+        }
 
-            var allInputTag = document.querySelectorAll("input");
+        return { value, derivative };
+    };
 
-            allInputTag.forEach(inputElement => {
-                if (inputElement.id == 0) {
-                    firstVal = document.getElementById("0");
-                } else if (inputElement.id == 1) {
-                    secVal = document.getElementById("1")
-                } else if (inputElement.id == 2) {
-                    thirdVal = document.getElementById("2")
-                } else if (inputElement.id == 3) {
-                    fourthVal = document.getElementById("3")
-                } else if (inputElement.id == 4) {
-                    fifthVal = document.getElementById("4")
-                } else if (inputElement.id == 5) {
-                    firstValExpo = document.getElementById("5")
-                } else if (inputElement.id == 6) {
-                    secValExpo = document.getElementById("6")
-                } else if (inputElement.id == 7) {
-                    thirdValExpo = document.getElementById("7")
-                } else if (inputElement.id == 8) {
-                    fourthValExpo = document.getElementById("8")
-                } else if (inputElement.id == 9) {
-                    fifthValExpo = document.getElementById("9")
-                }
-            })
-            expInputTag.remove();
-            labelTag.remove();
-            btnTag.remove();
-            subBtnTag.style.display = "block";
-        })
+    const lines = [`x<sub>0</sub> = ${formatNumber(x0)}`];
+    let x = x0;
+    let converged = false;
+
+    for (let step = 1; step <= MAX_ITERATIONS; step++) {
+        const { value, derivative } = evaluate(x);
+
+        if (!Number.isFinite(value) || !Number.isFinite(derivative)) {
+            resultTag.innerHTML = lines.join("<br>");
+            alert("The calculation stopped because the numbers became too large.");
+            return;
+        }
+
+        if (Math.abs(derivative) < 1e-12) {
+            resultTag.innerHTML = lines.join("<br>");
+            alert("The calculation stopped because the derivative is zero. Try a different start value.");
+            return;
+        }
+
+        const next = x - value / derivative;
+
+        if (!Number.isFinite(next)) {
+            resultTag.innerHTML = lines.join("<br>");
+            alert("The calculation stopped because the numbers became too large.");
+            return;
+        }
+
+        lines.push(`x<sub>${step}</sub> = ${formatNumber(next)}`);
+
+        if (Math.abs(next - x) < TOLERANCE) {
+            converged = true;
+            break;
+        }
+
+        x = next;
     }
 
+    resultTag.innerHTML = lines.join("<br>");
 
-})
+    if (!converged) {
+        alert(`The method did not converge in ${MAX_ITERATIONS} steps. Try a different start value.`);
+    }
+};
 
 checkTag.addEventListener("click", () => {
-    pTag.innerHTML = `eg. ax<sup>4</sup>+ bx <sup>3</sup> + cx <sup>2</sup> + dx + e = 0`;
-
+    pTag.innerHTML =
+        "Example: x<sup>3</sup> - 2x + 1 = 0. Enter degree 3, then term pairs (coefficient, exponent): 1, 3 / -2, 1 / 1, 0 / 0, 0. Start value x0 = 1.";
 });
 
-formTag.addEventListener("submit", (e) => {
-    e.preventDefault();
-    let xnotTag = document.getElementById("xnotTag").value;
+formTag.addEventListener("submit", (event) => {
+    event.preventDefault();
 
-    // CaculationFun(firstVal.value,firstValExpo.value,secVal.value,secValExpo.value,thirdVal.value,thirdValExpo.value,
-    //     fourthVal.value,fourthValExpo.value,fifthVal.value,fifthValExpo.value,xnotTag.value)
-
-    let resultTag = document.querySelector(".result")
-
-    //  fifthVal = document.getElementById("4").value;
-    //  fifthValEponent = document.getElementById("9").value;
-
-    if (finalVal == 3) {
-        a = document.getElementById("0").value;
-        aEponent = document.getElementById("5").value;
-        b = document.getElementById("1").value;
-        bEponent = document.getElementById("6").value;
-        c = document.getElementById("2").value;
-        cEponent = document.getElementById("7").value;
-        d = document.getElementById("3").value;
-        dEponent = document.getElementById("8").value;
-        console.log(xnotTag);
-
-        console.log(a, b, c, d, aEponent, bEponent, cEponent, dEponent,);
-        let fofX = a * xnotTag ** aEponent + b * xnotTag ** bEponent + c * xnotTag ** cEponent + d * xnotTag ** dEponent;
-        let fPrimeOfX = (aEponent * a * xnotTag ** (aEponent - 1)) + (bEponent * b * xnotTag ** (bEponent - 1) + (c * cEponent * xnotTag ** (cEponent - 1)));
-        let Caculate = xnotTag - (fofX / fPrimeOfX);
-        xOne = Caculate.toFixed(6);
-        // console.log(xOne);
-
-        let countForWhileloop = 0;
-
-        while (xnotTag != xOne) {
-
-            fofX = a * xOne ** aEponent + b * xOne ** bEponent + c * xOne ** cEponent + d * dEponent;
-            fPrimeOfX = (aEponent * a * xOne ** (aEponent - 1)) + (bEponent * b * xOne ** (bEponent - 1)) + (c * cEponent * xOne ** (cEponent - 1));
-            Caculate = xOne - (fofX / fPrimeOfX);
-            xnotTag = xOne;
-            resultTag.innerHTML += ` x<sub>${countForWhileloop + 1}</sub> = ${xOne}<br>`;
-            xOne = Caculate.toFixed(6);
-            countForWhileloop++;
-            if (xOne == xnotTag) {
-                resultTag.innerHTML += ` x<sub>${countForWhileloop + 1}</sub> = ${xOne}<br>`
-                return;
-            }
-            console.log(xOne);
-
-
-
-
-
-        }
-
-
+    if (degree === null) {
+        buildInputs();
+        return;
     }
 
-})
-
-
+    solve();
+});
